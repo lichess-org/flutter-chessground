@@ -10,8 +10,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v3
-    - uses: subosito/flutter-action@v2
+    - uses: actions/checkout@v3.7.0
+    - uses: subosito/flutter-action@v2.23.0
       with:
         channel: 'beta'
 
@@ -20,3 +20,17 @@ jobs:
 
     - name: Run tests
       run: flutter test
+
+  lockfile:
+    name: Verify actions lockfile
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@v3.7.0
+      with:
+        persist-credentials: false
+
+    - name: Verify actions lockfile
+      uses: github/gh-actions-lock@verify/v0.5.1
