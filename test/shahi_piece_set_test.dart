@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('Şahî Ivory Brown registers all 12 Lichess piece images', () {
-    final set = PieceSet.shahiIvoryBrown;
+    const set = PieceSet.shahiIvoryBrown;
     expect(set.label, 'Şahî Ivory Brown');
     expect(set.assets.length, 12);
 
@@ -27,7 +27,7 @@ void main() {
     for (final entry in fileNames.entries) {
       final asset = set.assets[entry.key];
       expect(asset, isA<AssetImage>());
-      final image = asset! as AssetImage;
+      final image = asset!;
       expect(image.assetName, 'assets/piece_sets/shahi-ivory-brown/${entry.value}.webp');
       expect(image.package, 'chessground');
     }
