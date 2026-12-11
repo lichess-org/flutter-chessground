@@ -1,3 +1,11 @@
+## 11.1.1
+
+- Fix a bug with move on release where selecting and dragging another piece
+  would not cancel the previous selection, and move the previously selected
+  piece to the new square on release.
+  The previous selection is now canceled when a new piece is selected, and the
+  new piece is moved on release instead.
+
 ## 11.1.0
 
 - Apply `brightness`, `contrast` and `hue` to the board border color, like the board background.
