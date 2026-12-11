@@ -1201,6 +1201,40 @@ void main() {
       expect(_piecesPainter(tester).pieces.containsKey(Square.e5), isFalse);
       expect(_isSelectedHighlight(tester, Square.e2), isFalse);
     });
+
+    testWidgets('tapping another own piece selects it', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const _TestApp(settings: settings, initialPlayerSide: PlayerSide.white),
+      );
+
+      await tester.tapAt(squareOffset(tester, Square.g1));
+      await tester.pump();
+      expect(_isSelectedHighlight(tester, Square.g1), isTrue);
+
+      await tester.tapAt(squareOffset(tester, Square.e2));
+      await tester.pump();
+      expect(_isSelectedHighlight(tester, Square.e2), isTrue);
+      expect(_isSelectedHighlight(tester, Square.g1), isFalse);
+    });
+
+    testWidgets('dragging another own piece moves the dragged piece', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const _TestApp(settings: settings, initialPlayerSide: PlayerSide.white),
+      );
+
+      // Select the knight: h3 is one of its destinations.
+      await tester.tapAt(squareOffset(tester, Square.g1));
+      await tester.pump();
+      expect(_isSelectedHighlight(tester, Square.g1), isTrue);
+
+      // Drag the h2 pawn to h3: the pawn must move, not the knight.
+      await tester.dragFrom(squareOffset(tester, Square.h2), const Offset(0, -squareSize));
+      await tester.pump();
+
+      expect(_piecesPainter(tester).pieces[Square.h3], Piece.whitePawn);
+      expect(_piecesPainter(tester).pieces.containsKey(Square.h2), isFalse);
+      expect(_piecesPainter(tester).pieces[Square.g1], Piece.whiteKnight);
+    });
   });
 
   group('Drop squares enabled', () {

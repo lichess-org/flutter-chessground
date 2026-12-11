@@ -710,7 +710,27 @@ class _BoardState extends State<Chessboard> with TickerProviderStateMixin {
       // When moveOnRelease is enabled, don't move yet: arm the move and show a
       // target following the finger. The move is committed on pointer up.
       if (widget.settings.moveOnRelease) {
-        _beginReleaseMove(details);
+        final selectedPiece = pieces[selected];
+        final canMoveSelected =
+            (_isMovable(selectedPiece) && _canMoveTo(selected!, square)) ||
+            (_isPremovable(selectedPiece) && _canPremoveTo(selected!, square));
+        // The selected piece cannot go to the touched square, but another
+        // piece of the player is there: select it right away so it can be
+        // dragged, instead of arming a move of the previously selected piece.
+        if (!canMoveSelected && _isMovable(piece)) {
+          _setSelection(square);
+        } else if (!canMoveSelected && _isPremovable(piece)) {
+          _setSelection(
+            square,
+            newPremoveDests: premovesOf(
+              square,
+              pieces,
+              canCastle: widget.settings.enablePremoveCastling,
+            ),
+          );
+        } else {
+          _beginReleaseMove(details);
+        }
       } else {
         _moveSelectedOrSelect(square);
       }
