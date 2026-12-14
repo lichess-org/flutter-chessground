@@ -120,11 +120,14 @@ class _BoardState extends State<Chessboard> with TickerProviderStateMixin {
   /// but to allow the deselection when the user taps on the selected piece.
   bool _shouldDeselectOnTapUp = false;
 
-  /// Whether the premove should be canceled on the next tap up event.
+  /// Premove to cancel when the current gesture ends.
   ///
-  /// This is used to prevent the premove from being canceled when the user drags
-  /// a piece, but to allow the cancelation when the user taps on the origin square of the premove.
-  bool _shouldCancelPremoveOnTapUp = false;
+  /// Like on lichess website, any gesture on the board cancels the current
+  /// premove, unless it sets a new one. When the gesture starts by touching one
+  /// of the player's own pieces, the cancelation is deferred to the pointer up
+  /// event, so the user can hold a piece (to prepare the next move) while the
+  /// premove is still pending.
+  Move? _premoveToCancelOnPointerUp;
 
   /// Avatar for the piece that is currently being dragged.
   _DragAvatar? _dragAvatar;
@@ -702,6 +705,8 @@ class _BoardState extends State<Chessboard> with TickerProviderStateMixin {
     // events can be matched against it
     _gesturePointerDownEvent = details;
 
+    final premoveBefore = _controller.premove;
+
     // a piece was selected and the user taps on a different square:
     // - try to move the piece to the target square
     // - if the move was not possible but there is a movable piece under the
@@ -759,18 +764,16 @@ class _BoardState extends State<Chessboard> with TickerProviderStateMixin {
         ),
       );
     }
-    // pointer down on empty square:
-    // - cancel premove
-    // - unselect piece
-    else if (_controller.premove != null) {
-      _controller.premove = null;
-      _setSelection(null);
-    }
 
-    // there is a premove set from the touched square:
-    // - cancel the premove on the next tap up event
-    if (_controller.premove case NormalMove(:final from) when from == square) {
-      _shouldCancelPremoveOnTapUp = true;
+    // a premove was set before this gesture and it was not replaced by a new one:
+    // - if the user is holding one of their pieces, cancel the premove on pointer up
+    // - otherwise cancel it right away
+    if (premoveBefore != null && identical(_controller.premove, premoveBefore)) {
+      if (selected == square) {
+        _premoveToCancelOnPointerUp = premoveBefore;
+      } else {
+        _controller.premove = null;
+      }
     }
 
     // prevent moving the piece by 2 taps when the piece shift method is drag only
@@ -867,8 +870,8 @@ class _BoardState extends State<Chessboard> with TickerProviderStateMixin {
       } else {
         _setSelection(null);
       }
+      _cancelPendingPremove();
       _shouldDeselectOnTapUp = false;
-      _shouldCancelPremoveOnTapUp = false;
       _gesturePointerDownEvent = null;
       return;
     }
@@ -879,19 +882,11 @@ class _BoardState extends State<Chessboard> with TickerProviderStateMixin {
 
       if (square != null) {
         if (square != selected) {
-          final couldMove = _tryMoveOrPremoveTo(square, drop: true);
-          // if the premove was not possible, cancel the current premove
-          if (!couldMove && _controller.premove != null) {
-            _controller.premove = null;
-          }
+          _tryMoveOrPremoveTo(square, drop: true);
         } else {
           // if piece shift method is drag only we always deselect the piece after a drag
           shouldDeselect = widget.settings.pieceShiftMethod == PieceShiftMethod.drag;
         }
-      }
-      // if the user drags a piece outside the board, cancel the premove
-      else if (_controller.premove != null) {
-        _controller.premove = null;
       }
       _onDragEnd();
       if (shouldDeselect) _setSelection(null);
@@ -905,17 +900,19 @@ class _BoardState extends State<Chessboard> with TickerProviderStateMixin {
       }
     }
 
-    // cancel premove if the user taps on the origin square of the premove
-    if (_shouldCancelPremoveOnTapUp) {
-      if (_controller.premove case NormalMove(:final from) when from == square) {
-        _shouldCancelPremoveOnTapUp = false;
-        _controller.premove = null;
-      }
-    }
-
+    _cancelPendingPremove();
     _shouldDeselectOnTapUp = false;
-    _shouldCancelPremoveOnTapUp = false;
     _gesturePointerDownEvent = null;
+  }
+
+  /// Cancels the premove that was pending when the current gesture started,
+  /// unless the gesture has replaced it with a new premove.
+  void _cancelPendingPremove() {
+    final premove = _premoveToCancelOnPointerUp;
+    _premoveToCancelOnPointerUp = null;
+    if (premove != null && identical(_controller.premove, premove)) {
+      _controller.premove = null;
+    }
   }
 
   void _onPointerCancel(PointerCancelEvent details) {
@@ -941,7 +938,7 @@ class _BoardState extends State<Chessboard> with TickerProviderStateMixin {
     _endReleaseMoveTarget();
     _draggedPieceSquareNotifier.value = null;
     _gesturePointerDownEvent = null;
-    _shouldCancelPremoveOnTapUp = false;
+    _premoveToCancelOnPointerUp = null;
     _shouldDeselectOnTapUp = false;
   }
 
@@ -1006,6 +1003,15 @@ class _BoardState extends State<Chessboard> with TickerProviderStateMixin {
     final couldMove = _tryMoveOrPremoveTo(square);
     if (!couldMove && _isMovable(pieces[square])) {
       _setSelection(square);
+    } else if (!couldMove && _isPremovable(pieces[square])) {
+      _setSelection(
+        square,
+        newPremoveDests: premovesOf(
+          square,
+          pieces,
+          canCastle: widget.settings.enablePremoveCastling,
+        ),
+      );
     } else {
       _setSelection(null);
     }
@@ -1054,7 +1060,7 @@ class _BoardState extends State<Chessboard> with TickerProviderStateMixin {
     _draggedPieceSquareNotifier.value = null;
     _gesturePointerDownEvent = null;
     _shouldDeselectOnTapUp = false;
-    _shouldCancelPremoveOnTapUp = false;
+    _premoveToCancelOnPointerUp = null;
   }
 
   /// Whether the piece with this color should be displayed upside down, according to the

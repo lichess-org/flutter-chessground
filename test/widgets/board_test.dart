@@ -2656,9 +2656,10 @@ void main() {
       expect(_isPremoveHighlight(tester, Square.f3), isTrue);
       await tester.tapAt(squareOffset(tester, Square.d2));
       await tester.pump();
-      // premove is still set
-      expect(_isPremoveHighlight(tester, Square.d1), isTrue);
-      expect(_isPremoveHighlight(tester, Square.f3), isTrue);
+      // premove is canceled, d2 is selected
+      expect(_isPremoveHighlight(tester, Square.d1), isFalse);
+      expect(_isPremoveHighlight(tester, Square.f3), isFalse);
+      expect(_isSelectedHighlight(tester, Square.d2), isTrue);
       expect(_moveDestHighlightCount(tester) + _premoveDestHighlightCount(tester), 4);
       await tester.tapAt(squareOffset(tester, Square.d4));
       await tester.pump();
@@ -2704,7 +2705,9 @@ void main() {
       expect(_isSelectedHighlight(tester, Square.e4), isFalse);
     });
 
-    testWidgets('select another piece from same side does not unset', (WidgetTester tester) async {
+    testWidgets('tapping another piece from same side unsets and selects it', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(
         const _TestApp(
           fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
@@ -2718,8 +2721,83 @@ void main() {
 
       await tester.tapAt(squareOffset(tester, Square.e1));
       await tester.pump();
+      expect(_isPremoveHighlight(tester, Square.d1), isFalse);
+      expect(_isPremoveHighlight(tester, Square.c2), isFalse);
+      expect(_isSelectedHighlight(tester, Square.e1), isTrue);
+    });
+
+    testWidgets('holding another piece from same side keeps premove until release', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        const _TestApp(
+          fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+          initialPlayerSide: PlayerSide.white,
+        ),
+      );
+
+      await makeMove(tester, Square.d1, Square.c2);
+      expect(_isPremoveHighlight(tester, Square.d1), isTrue);
+
+      final gesture = await tester.startGesture(squareOffset(tester, Square.e1));
+      await tester.pump();
       expect(_isPremoveHighlight(tester, Square.d1), isTrue);
       expect(_isPremoveHighlight(tester, Square.c2), isTrue);
+
+      await gesture.moveBy(const Offset(0, -squareSize));
+      await tester.pump();
+      expect(_isPremoveHighlight(tester, Square.d1), isTrue);
+      expect(_isPremoveHighlight(tester, Square.c2), isTrue);
+
+      // dropped back on its origin square: no new premove, so it is canceled
+      await gesture.moveBy(const Offset(0, squareSize));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(_isPremoveHighlight(tester, Square.d1), isFalse);
+      expect(_isPremoveHighlight(tester, Square.c2), isFalse);
+    });
+
+    testWidgets('dragging another piece unsets premove unless it sets a new one', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        const _TestApp(
+          fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+          initialPlayerSide: PlayerSide.white,
+        ),
+      );
+
+      await makeMove(tester, Square.d1, Square.c2);
+      await tester.dragFrom(squareOffset(tester, Square.g1), const Offset(0, -squareSize * 2));
+      await tester.pumpAndSettle();
+      expect(_isPremoveHighlight(tester, Square.d1), isFalse);
+      expect(_isPremoveHighlight(tester, Square.c2), isFalse);
+      expect(_isPremoveHighlight(tester, Square.g1), isFalse);
+
+      await tester.dragFrom(squareOffset(tester, Square.d2), const Offset(0, -squareSize * 2));
+      await tester.pumpAndSettle();
+      expect(_isPremoveHighlight(tester, Square.d2), isTrue);
+      expect(_isPremoveHighlight(tester, Square.d4), isTrue);
+    });
+
+    testWidgets('select another piece from same side when selected piece cannot premove there', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        const _TestApp(
+          fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+          initialPlayerSide: PlayerSide.white,
+        ),
+      );
+
+      await tester.tapAt(squareOffset(tester, Square.g1));
+      await tester.pump();
+      expect(_isSelectedHighlight(tester, Square.g1), isTrue);
+
+      await tester.tapAt(squareOffset(tester, Square.a2));
+      await tester.pump();
+      expect(_isSelectedHighlight(tester, Square.g1), isFalse);
+      expect(_isSelectedHighlight(tester, Square.a2), isTrue);
     });
 
     testWidgets('play premove', (WidgetTester tester) async {
