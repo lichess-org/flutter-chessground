@@ -8,6 +8,8 @@
 - When a piece is selected during the opponent's turn, tapping another of your
   own pieces that it cannot premove to now selects that piece, instead of
   clearing the selection.
+- Update olive, grey and wood board images from lichess: light and dark squares
+  now have exactly the same size, and the files are smaller.
 
 ## 11.1.1
 
