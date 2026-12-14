@@ -1,3 +1,14 @@
+## 11.1.2
+
+- Align premove cancelation with lichess website: any tap or drag on the board
+  now cancels the current premove, unless it sets a new one. Previously, tapping
+  one of your own pieces (other than the premove origin) or dropping a dragged
+  piece back on its square would keep the premove. Holding a piece still keeps
+  the premove until the piece is released.
+- When a piece is selected during the opponent's turn, tapping another of your
+  own pieces that it cannot premove to now selects that piece, instead of
+  clearing the selection.
+
 ## 11.1.1
 
 - Fix a bug with move on release where selecting and dragging another piece
